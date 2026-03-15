@@ -4,10 +4,12 @@ use std::time::Duration;
 use std::time::Instant;
 
 use crate::client_common::tools::ToolSpec;
+use crate::domain_pack::observe_tool_result;
 use crate::function_tool::FunctionCallError;
 use crate::memories::usage::emit_metric_for_tool_read;
 use crate::protocol::SandboxPolicy;
 use crate::sandbox_tags::sandbox_tag;
+use crate::tools::context::FunctionToolOutput;
 use crate::tools::context::ToolInvocation;
 use crate::tools::context::ToolOutput;
 use crate::tools::context::ToolPayload;
@@ -305,9 +307,34 @@ impl ToolRegistry {
                 let result = guard.take().ok_or_else(|| {
                     FunctionCallError::Fatal("tool produced no output".to_string())
                 })?;
+                let response = result
+                    .result
+                    .to_response_item(&result.call_id, &result.payload);
+                observe_tool_result(
+                    &invocation.turn.domain_turn_state,
+                    &invocation.turn.session_telemetry,
+                    tool_name.as_ref(),
+                    &result.payload,
+                    &response,
+                )
+                .await;
                 Ok(result)
             }
-            Err(err) => Err(err),
+            Err(err) => {
+                if !matches!(err, FunctionCallError::Fatal(_)) {
+                    let response = FunctionToolOutput::from_text(err.to_string(), Some(false))
+                        .to_response_item(&call_id_owned, &payload_for_response);
+                    observe_tool_result(
+                        &invocation.turn.domain_turn_state,
+                        &invocation.turn.session_telemetry,
+                        tool_name.as_ref(),
+                        &payload_for_response,
+                        &response,
+                    )
+                    .await;
+                }
+                Err(err)
+            }
         }
     }
 }

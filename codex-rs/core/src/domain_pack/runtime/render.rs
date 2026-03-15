@@ -1,22 +1,49 @@
 use std::collections::BTreeMap;
 
+use crate::domain_pack::model::BundledSkill;
 use crate::domain_pack::model::CollateralSpec;
 use crate::domain_pack::model::DomainPack;
 use crate::domain_pack::model::RunbookSpec;
 use crate::domain_pack::model::ValidatorSpec;
 use crate::domain_pack::runtime::state::AnchorState;
+use crate::domain_pack::runtime::state::ArchetypeRouteState;
 use crate::domain_pack::runtime::state::CapabilityStatus;
 use crate::domain_pack::runtime::state::DomainTurnState;
 use crate::domain_pack::runtime::state::ResolvedAnchor;
+use crate::domain_pack::runtime::state::RouteConfidence;
 use crate::domain_pack::runtime::state::RuntimeCapability;
 use crate::domain_pack::runtime::state::SelectedArchetype;
 use crate::domain_pack::runtime::state::ValidatorState;
+use codex_protocol::protocol::WorkspaceProfilePacket;
+
+pub(crate) fn render_workspace_profile_packet(
+    pack: &DomainPack,
+    branch_name: &str,
+    branch_profile_name: &str,
+    capabilities: &BTreeMap<String, RuntimeCapability>,
+    route: &ArchetypeRouteState,
+    selected: &[SelectedArchetype],
+) -> WorkspaceProfilePacket {
+    WorkspaceProfilePacket {
+        profile_id: pack.manifest.pack_id.clone(),
+        developer_context: render_context_message(
+            pack,
+            branch_name,
+            branch_profile_name,
+            capabilities,
+            route,
+            selected,
+        ),
+        contextual_user_context: render_workspace_profile_user_context(pack, route),
+    }
+}
 
 pub(crate) fn render_context_message(
     pack: &DomainPack,
     branch_name: &str,
     branch_profile_name: &str,
     capabilities: &BTreeMap<String, RuntimeCapability>,
+    route: &ArchetypeRouteState,
     selected: &[SelectedArchetype],
 ) -> String {
     let mut sections = vec![
@@ -48,7 +75,7 @@ pub(crate) fn render_context_message(
         ));
     }
 
-    let referenced_capabilities = capability_ids_for_selected(selected, pack);
+    let referenced_capabilities = capability_ids_for_route(route, pack);
     if !referenced_capabilities.is_empty() {
         let capability_lines = referenced_capabilities
             .iter()
@@ -77,11 +104,32 @@ pub(crate) fn render_context_message(
         }
     }
 
-    for archetype in selected {
-        sections.push(render_archetype_message(pack, archetype));
-    }
+    sections.push(render_route_message(pack, route, selected));
 
     sections.join("\n\n")
+}
+
+fn render_workspace_profile_user_context(
+    pack: &DomainPack,
+    route: &ArchetypeRouteState,
+) -> Option<String> {
+    if !route.confidence.inject_skills() {
+        return None;
+    }
+
+    let mut seen = std::collections::HashSet::new();
+    let sections = route
+        .skill_ids
+        .iter()
+        .filter(|skill_id| seen.insert((*skill_id).clone()))
+        .filter_map(|skill_id| pack.skills.get(skill_id))
+        .map(render_skill_section)
+        .collect::<Vec<_>>();
+    if sections.is_empty() {
+        None
+    } else {
+        Some(sections.join("\n\n"))
+    }
 }
 
 pub(crate) fn render_completion_prompt(
@@ -92,6 +140,11 @@ pub(crate) fn render_completion_prompt(
     let mut prompt = vec![
         "Before finishing, satisfy the Ansible domain-pack validation expectations for this turn.".to_string(),
         "The pack is only a strong default. If live repo code or current tool output disagrees, trust the repo and tool output.".to_string(),
+        format!(
+            "Primary archetype route: `{}` [{}].",
+            state.route.primary_archetype,
+            state.route.confidence.as_str()
+        ),
         format!("Active branch policy: `{}`.", state.branch_profile_name),
     ];
     if !state.branch_profile.guidance.is_empty() {
@@ -144,11 +197,60 @@ pub(crate) fn render_runbook_prompt(
     )
 }
 
-fn render_archetype_message(pack: &DomainPack, archetype: &SelectedArchetype) -> String {
+fn render_route_message(
+    pack: &DomainPack,
+    route: &ArchetypeRouteState,
+    selected: &[SelectedArchetype],
+) -> String {
     let mut section = vec![format!(
-        "Selected archetype `{}` with score {}.",
-        archetype.id, archetype.score
+        "Primary archetype route `{}` with confidence `{}`.",
+        route.primary_archetype,
+        route.confidence.as_str()
     )];
+    if let Some(primary) = selected
+        .iter()
+        .find(|archetype| archetype.id == route.primary_archetype)
+    {
+        section.push(render_archetype_message(
+            pack,
+            route,
+            primary,
+            &route.read_first_files,
+        ));
+    }
+    if route.confidence == RouteConfidence::Low && !route.fallback_archetypes.is_empty() {
+        let fallback_lines = route
+            .fallback_archetypes
+            .iter()
+            .map(|fallback| {
+                let first_anchor = selected
+                    .iter()
+                    .find(|archetype| archetype.id == fallback.id)
+                    .and_then(|archetype| archetype.read_first.first())
+                    .map(|anchor| format!("; first anchor `{}`", anchor.path))
+                    .unwrap_or_default();
+                format!(
+                    "- `{}` (score {}){first_anchor}",
+                    fallback.id, fallback.score
+                )
+            })
+            .collect::<Vec<_>>();
+        section.push(format!(
+            "Fallback candidates:\n{}",
+            fallback_lines.join("\n")
+        ));
+    }
+
+    section.join("\n\n")
+}
+
+fn render_archetype_message(
+    pack: &DomainPack,
+    route: &ArchetypeRouteState,
+    archetype: &SelectedArchetype,
+    read_first: &[ResolvedAnchor],
+) -> String {
+    let mut section = vec![format!("Archetype score: {}.", archetype.score)];
     if !archetype.file_matches.is_empty() {
         section.push(format!(
             "Matched files:\n{}",
@@ -170,22 +272,21 @@ fn render_archetype_message(pack: &DomainPack, archetype: &SelectedArchetype) ->
     if !archetype.hotspots.is_empty() {
         section.push(format!("Hotspots:\n{}", bullet_lines(&archetype.hotspots)));
     }
-    if !archetype.read_first.is_empty() {
-        let anchors = archetype
-            .read_first
+    if !read_first.is_empty() {
+        let anchors = read_first
             .iter()
             .map(format_anchor_line)
             .collect::<Vec<_>>();
         section.push(format!("Read first:\n{}", anchors.join("\n")));
     }
-    if !archetype.invariants.is_empty() {
+    if !route.invariants.is_empty() {
         section.push(format!(
             "Subsystem invariants:\n{}",
-            bullet_lines(&archetype.invariants)
+            bullet_lines(&route.invariants)
         ));
     }
 
-    let collateral_lines = archetype
+    let collateral_lines = route
         .collateral_ids
         .iter()
         .filter_map(|collateral_id| {
@@ -202,7 +303,7 @@ fn render_archetype_message(pack: &DomainPack, archetype: &SelectedArchetype) ->
         ));
     }
 
-    let validator_lines = archetype
+    let validator_lines = route
         .validator_ids
         .iter()
         .filter_map(|validator_id| {
@@ -219,7 +320,7 @@ fn render_archetype_message(pack: &DomainPack, archetype: &SelectedArchetype) ->
         ));
     }
 
-    let runbook_lines = archetype
+    let runbook_lines = route
         .runbook_ids
         .iter()
         .filter_map(|runbook_id| {
@@ -236,12 +337,13 @@ fn render_archetype_message(pack: &DomainPack, archetype: &SelectedArchetype) ->
     section.join("\n")
 }
 
-fn capability_ids_for_selected(selected: &[SelectedArchetype], pack: &DomainPack) -> Vec<String> {
+fn capability_ids_for_route(route: &ArchetypeRouteState, pack: &DomainPack) -> Vec<String> {
     let mut ids = std::collections::HashSet::new();
-    for archetype in selected {
-        for validator_id in &archetype.validator_ids {
-            if let Some(validator) = pack.validators.get(validator_id) {
-                ids.extend(validator.required_capabilities.iter().cloned());
+    for validator_id in &route.validator_ids {
+        if let Some(validator) = pack.validators.get(validator_id) {
+            ids.extend(validator.required_capabilities.iter().cloned());
+            for capability_set in &validator.capability_sets {
+                ids.extend(capability_set.iter().cloned());
             }
         }
     }
@@ -269,6 +371,10 @@ fn format_anchor_line(anchor: &ResolvedAnchor) -> String {
         "- `{}` -> `{}`{}{} ({anchor_suffix})",
         anchor.id, anchor.path, symbol, line
     )
+}
+
+fn render_skill_section(skill: &BundledSkill) -> String {
+    skill.contents.trim().to_string()
 }
 
 fn format_collateral_line(collateral_id: &str, collateral: &CollateralSpec) -> String {
@@ -311,22 +417,35 @@ fn format_blocked_validator_line(
     validator: &ValidatorState,
     capabilities: &BTreeMap<String, RuntimeCapability>,
 ) -> String {
-    let capability_notes = validator
-        .required_capabilities
-        .iter()
-        .filter_map(|capability_id| {
-            capabilities.get(capability_id).map(|capability| {
-                format!(
-                    "{capability_id}={} ({})",
-                    match capability.status {
-                        CapabilityStatus::Runnable => "runnable",
-                        CapabilityStatus::Unavailable => "unavailable",
-                    },
-                    capability.detail
-                )
+    let capability_notes = if validator.capability_sets.is_empty() {
+        validator
+            .required_capabilities
+            .iter()
+            .filter_map(|capability_id| {
+                capabilities
+                    .get(capability_id)
+                    .map(|capability| format_capability_status(capability_id, capability))
             })
-        })
-        .collect::<Vec<_>>();
+            .collect::<Vec<_>>()
+    } else {
+        validator
+            .capability_sets
+            .iter()
+            .map(|capability_set| {
+                capability_set
+                    .iter()
+                    .filter_map(|capability_id| {
+                        capabilities
+                            .get(capability_id)
+                            .map(|capability| format_capability_status(capability_id, capability))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            })
+            .filter(|group| !group.is_empty())
+            .map(|group| format!("[{group}]"))
+            .collect::<Vec<_>>()
+    };
     let waiver_hint = validator
         .waiver_hint
         .clone()
@@ -336,6 +455,17 @@ fn format_blocked_validator_line(
         validator.description,
         capability_notes.join(", "),
         waiver_hint
+    )
+}
+
+fn format_capability_status(capability_id: &str, capability: &RuntimeCapability) -> String {
+    format!(
+        "{capability_id}={} ({})",
+        match capability.status {
+            CapabilityStatus::Runnable => "runnable",
+            CapabilityStatus::Unavailable => "unavailable",
+        },
+        capability.detail
     )
 }
 

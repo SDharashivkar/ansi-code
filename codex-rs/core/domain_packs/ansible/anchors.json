@@ -30,6 +30,18 @@
       "line": 1,
       "content_hash": "65482d31cfbcf06da910d082b09b82f77d8ce5dd1b8c7d07d3ff9f61900bb9ba"
     },
+    "variable_manager": {
+      "path": "lib/ansible/vars/manager.py",
+      "symbol": "VariableManager",
+      "line": 1,
+      "content_hash": "47df68612817884b055fd4d563d9b5033fe619e759ee4ea89b37a2de932374d3"
+    },
+    "templar": {
+      "path": "lib/ansible/template/__init__.py",
+      "symbol": "Templar",
+      "line": 1,
+      "content_hash": "8269118d59d956d0cd4d5e16a6e2f9762858dd5782761e6a1722a6739392c63a"
+    },
     "config_manager": {
       "path": "lib/ansible/config/manager.py",
       "symbol": "ConfigManager",
@@ -48,11 +60,47 @@
       "line": 1,
       "content_hash": "d28168eeb7588c054af9dc3c8e4e41876972336e96a4cc9240ce4aa10d77ca1d"
     },
+    "ansible_connection_daemon": {
+      "path": "bin/ansible-connection",
+      "symbol": null,
+      "line": 1,
+      "content_hash": "76ef2f289986e89e0d7b3370a0a13cb37b395b6d047b76858e6c310cbc49c458"
+    },
+    "persistent_connection": {
+      "path": "lib/ansible/plugins/connection/persistent.py",
+      "symbol": "ConnectionProcess",
+      "line": 1,
+      "content_hash": "834fdb17e43d3ef7c85440184eca72133a30938f9b416444e96aaf7f46aac1af"
+    },
+    "play_context": {
+      "path": "lib/ansible/playbook/play_context.py",
+      "symbol": "PlayContext",
+      "line": 1,
+      "content_hash": "01ea511c5f147d6762ced918e10646e7c179060e3bb7fa73242a7c128098ff90"
+    },
     "cli_base": {
       "path": "lib/ansible/cli/__init__.py",
       "symbol": "CLI",
       "line": 1,
       "content_hash": "68b7f3d00f737162cf7f88bf1b22f1ef3590c5e239965c406f639d6b7ab7e7fb"
+    },
+    "changelog_config": {
+      "path": "changelogs/config.yaml",
+      "symbol": null,
+      "line": 1,
+      "content_hash": "8e2f09358ccda41055e70ffc611c4c01524b4e2f317a74a28ab19117f0ae7bcf"
+    },
+    "changelog_generator": {
+      "path": "packaging/release/changelogs/changelog.py",
+      "symbol": null,
+      "line": null,
+      "content_hash": null
+    },
+    "version_helper": {
+      "path": "packaging/release/versionhelper/version_helper.py",
+      "symbol": null,
+      "line": null,
+      "content_hash": null
     }
   }
 }

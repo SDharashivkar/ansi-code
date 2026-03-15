@@ -234,5 +234,9 @@ mod tests {
         let skill = fs::read_to_string(out.path().join("skills/inventory.md"))
             .expect("read inventory skill");
         assert!(skill.contains("# Inventory Workflow"));
+
+        let vars_skill = fs::read_to_string(out.path().join("skills/vars_templating.md"))
+            .expect("read vars skill");
+        assert!(vars_skill.contains("# Vars And Templating Workflow"));
     }
 }

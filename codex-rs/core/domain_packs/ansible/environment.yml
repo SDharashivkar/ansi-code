@@ -20,6 +20,13 @@ capabilities:
     repo_relative_paths:
       - bin/ansible-config
     unavailable_hint: ansible-config is unavailable in this checkout.
+  ansible_connection:
+    description: ansible-connection entrypoint for persistent connection daemon checks.
+    command_names:
+      - ansible-connection
+    repo_relative_paths:
+      - bin/ansible-connection
+    unavailable_hint: ansible-connection is unavailable in this checkout.
   docker_integration:
     description: Docker-backed integration support for ansible-test integration targets.
     command_names:
@@ -31,3 +38,11 @@ capabilities:
       - python3
       - rst2man
     unavailable_hint: The docs/manpage toolchain is incomplete in this environment.
+  release_tooling:
+    description: Release and changelog helper scripts.
+    command_names:
+      - python3
+    repo_relative_paths:
+      - packaging/release/changelogs/changelog.py
+      - packaging/release/versionhelper/version_helper.py
+    unavailable_hint: Release or changelog tooling is incomplete in this environment.

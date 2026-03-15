@@ -113,10 +113,13 @@ blindly.
 Examples included in the bundled pack:
 
 - inventory parse failures
+- vars precedence or templating regressions
 - validate-modules failures
 - include or handler scheduling regressions
+- connection or transport failures
 - config dump regressions
 - CLI doc or manpage regressions
+- docs or changelog generation regressions
 
 ## Telemetry
 
@@ -162,6 +165,6 @@ Coverage for this feature lives in:
 - `core/src/domain_pack/generator.rs`
   - generator output and skill emission
 - `core/tests/suite/domain_pack.rs`
-  - turn-level integration tests for inventory, strategy, config, module, and
-    CLI flows
+  - turn-level integration tests for inventory, vars/templating, strategy,
+    config, module, connection/transport, docs/changelog, and CLI flows
   - negative coverage for unrelated turns and drifted anchors

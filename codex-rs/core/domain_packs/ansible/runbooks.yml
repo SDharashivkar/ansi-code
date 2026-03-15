@@ -25,6 +25,24 @@ runbooks:
       - Inspect lib/ansible/inventory/manager.py and the touched inventory plugin before retrying.
       - Compare the failing output against host/group graph expectations.
       - Re-run both --list and --graph once the parser path is fixed.
+  vars_precedence_regression:
+    description: Variable precedence, hostvars, or templating semantics regressed.
+    command_patterns:
+      - ansible-test units test/units/vars/test_variable_manager.py
+      - ansible-test units test/units/template/test_templar.py
+      - ansible-test integration include_vars
+      - ansible-test integration var_blending
+    output_substrings:
+      - undefined
+      - precedence
+      - templar
+      - recursive
+      - unsafe
+      - hostvars
+    next_steps:
+      - Inspect VariableManager.get_vars merge order before retrying.
+      - Compare combine_vars and unsafe wrapper behavior with the touched templating path.
+      - Reproduce with the narrow failing unit or integration target instead of broad ansible-test retries.
   config_dump_regression:
     description: Config dump or view output diverged from config definitions.
     command_patterns:
@@ -49,6 +67,23 @@ runbooks:
       - Start with the reported module path, then inspect related module_utils and module_common.
       - Fix documentation or argument spec shape before retrying broader tests.
       - Re-run validate-modules before moving to unit or integration coverage.
+  connection_transport_failure:
+    description: Transport, auth, or persistent connection flow failed.
+    command_patterns:
+      - ansible-test units --target lib/ansible/plugins/connection
+      - ansible-test integration connection_
+      - ansible-connection --help
+      - bin/ansible-connection --help
+    output_substrings:
+      - unreachable
+      - timeout
+      - connection
+      - auth
+      - socket
+    next_steps:
+      - Inspect lib/ansible/plugins/connection/persistent.py, the touched connection plugin, and lib/ansible/playbook/play_context.py together.
+      - If persistence is involved, reproduce through bin/ansible-connection before broad integration retries.
+      - Separate handshake or auth failures from module execution failures before changing transport code.
   cli_doc_regression:
     description: CLI change regressed docs or manpage generation.
     command_patterns:
@@ -61,3 +96,22 @@ runbooks:
     next_steps:
       - Compare the changed CLI arguments against help text and docs generation code.
       - Regenerate docs after fixing parser or help-text mismatches.
+  docs_changelog_regression:
+    description: Docs pipeline or changelog tooling failed.
+    command_patterns:
+      - ansible-test sanity --test docs-build
+      - ansible-test sanity --test rstcheck
+      - ansible-test sanity changelogs/
+      - packaging/release/changelogs/changelog.py
+      - make docs
+      - make webdocs
+    output_substrings:
+      - error
+      - rst
+      - changelog
+      - fragment
+      - docs
+    next_steps:
+      - Start from the source-of-truth file, not generated RST or release artifacts.
+      - Re-run the narrow docs or changelog command after fixing schema, anchor, or generation issues.
+      - On stable branches, confirm the fragment and porting guidance still match maintenance-only expectations.

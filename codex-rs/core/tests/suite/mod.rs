@@ -72,6 +72,8 @@ mod compact;
 mod compact_remote;
 mod compact_resume_fork;
 mod deprecation_notice;
+#[cfg(not(target_os = "windows"))]
+mod domain_pack;
 mod exec;
 mod exec_policy;
 mod fork_thread;

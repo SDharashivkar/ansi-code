@@ -115,7 +115,7 @@ async fn inventory_turn_injects_domain_context_and_completion_prompt() -> Result
 
     let first_developer = requests[0].message_input_texts("developer").join("\n");
     assert!(first_developer.contains("Bundled Ansible domain pack `ansible`"));
-    assert!(first_developer.contains("Selected archetype `inventory`"));
+    assert!(first_developer.contains("Primary archetype route `inventory` with confidence `high`"));
     assert!(first_developer.contains("ansible-inventory --list"));
     assert!(first_developer.contains("Branch policy: `stable-2.17` resolved to `stable`"));
     assert!(first_developer.contains("Live repo code"));
@@ -247,7 +247,10 @@ async fn executor_strategy_turn_injects_expected_context() -> Result<()> {
     let first_user = request_log.requests()[0]
         .message_input_texts("user")
         .join("\n");
-    assert!(first_developer.contains("Selected archetype `executor_strategy`"));
+    assert!(
+        first_developer
+            .contains("Primary archetype route `executor_strategy` with confidence `high`")
+    );
     assert!(first_developer.contains("ansible-test integration handlers"));
     assert!(first_developer.contains("include_import"));
     assert!(first_user.contains("# Strategy And Executor Workflow"));
@@ -289,9 +292,56 @@ async fn config_turn_injects_expected_context() -> Result<()> {
     let first_user = request_log.requests()[0]
         .message_input_texts("user")
         .join("\n");
-    assert!(first_developer.contains("Selected archetype `config`"));
+    assert!(first_developer.contains("Primary archetype route `config` with confidence `high`"));
     assert!(first_developer.contains("ansible-config dump"));
     assert!(first_user.contains("# Config Workflow"));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn vars_templating_turn_injects_expected_context() -> Result<()> {
+    skip_if_no_network!(Ok(()));
+
+    let server = start_mock_server().await;
+    let request_log = mount_sse_sequence(&server, completion_sequence()).await;
+    let test = test_codex().with_model("gpt-5.1").build(&server).await?;
+
+    init_git_repo(test.cwd_path(), "devel")?;
+    write_workspace_file(
+        test.cwd_path(),
+        "lib/ansible/vars/manager.py",
+        "class VariableManager:\n    pass\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "lib/ansible/template/__init__.py",
+        "class Templar:\n    pass\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "lib/ansible/utils/vars.py",
+        "def combine_vars():\n    return {}\n",
+    )?;
+
+    test.submit_turn(
+        "Adjust lib/ansible/vars/manager.py to preserve include_vars and set_fact precedence.",
+    )
+    .await?;
+
+    let first_developer = request_log.requests()[0]
+        .message_input_texts("developer")
+        .join("\n");
+    let first_user = request_log.requests()[0]
+        .message_input_texts("user")
+        .join("\n");
+    assert!(
+        first_developer
+            .contains("Primary archetype route `vars_templating` with confidence `high`")
+    );
+    assert!(first_developer.contains("ansible-test integration var_blending"));
+    assert!(first_developer.contains("VariableManager"));
+    assert!(first_user.contains("# Vars And Templating Workflow"));
 
     Ok(())
 }
@@ -330,9 +380,64 @@ async fn module_turn_injects_expected_context() -> Result<()> {
     let first_user = request_log.requests()[0]
         .message_input_texts("user")
         .join("\n");
-    assert!(first_developer.contains("Selected archetype `module_module_utils`"));
+    assert!(
+        first_developer
+            .contains("Primary archetype route `module_module_utils` with confidence `high`")
+    );
     assert!(first_developer.contains("ansible-test sanity --test validate-modules"));
     assert!(first_user.contains("# Module And Module Utils Workflow"));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn connection_transport_turn_injects_expected_context() -> Result<()> {
+    skip_if_no_network!(Ok(()));
+
+    let server = start_mock_server().await;
+    let request_log = mount_sse_sequence(&server, completion_sequence()).await;
+    let test = test_codex().with_model("gpt-5.1").build(&server).await?;
+
+    init_git_repo(test.cwd_path(), "devel")?;
+    write_executable(
+        test.cwd_path(),
+        "bin/ansible-connection",
+        "#!/usr/bin/env python\nprint('ok')\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "lib/ansible/plugins/connection/persistent.py",
+        "class ConnectionProcess:\n    pass\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "lib/ansible/playbook/play_context.py",
+        "class PlayContext:\n    pass\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "lib/ansible/plugins/connection/ssh.py",
+        "class ConnectionBase:\n    pass\n",
+    )?;
+
+    test.submit_turn(
+        "Adjust lib/ansible/plugins/connection/ssh.py to preserve unreachable handling and persistent socket behavior.",
+    )
+    .await?;
+
+    let first_developer = request_log.requests()[0]
+        .message_input_texts("developer")
+        .join("\n");
+    let first_user = request_log.requests()[0]
+        .message_input_texts("user")
+        .join("\n");
+    assert!(
+        first_developer
+            .contains("Primary archetype route `connection_transport` with confidence `high`")
+    );
+    assert!(first_developer.contains("ansible-connection --help"));
+    assert!(first_developer.contains("lib/ansible/plugins/connection/persistent.py"));
+    assert!(first_user.contains("# Connection And Transport Workflow"));
 
     Ok(())
 }
@@ -361,9 +466,56 @@ async fn cli_turn_injects_expected_context() -> Result<()> {
     let first_user = request_log.requests()[0]
         .message_input_texts("user")
         .join("\n");
-    assert!(first_developer.contains("Selected archetype `cli`"));
+    assert!(first_developer.contains("Primary archetype route `cli` with confidence `high`"));
     assert!(first_developer.contains("make manpages"));
     assert!(first_user.contains("# CLI Workflow"));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn docs_changelog_turn_injects_expected_context() -> Result<()> {
+    skip_if_no_network!(Ok(()));
+
+    let server = start_mock_server().await;
+    let request_log = mount_sse_sequence(&server, completion_sequence()).await;
+    let test = test_codex().with_model("gpt-5.1").build(&server).await?;
+
+    init_git_repo(test.cwd_path(), "stable-2.17")?;
+    write_workspace_file(
+        test.cwd_path(),
+        "changelogs/config.yaml",
+        "# Changelog configuration\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "packaging/release/changelogs/changelog.py",
+        "#!/usr/bin/env python\n",
+    )?;
+    write_workspace_file(
+        test.cwd_path(),
+        "packaging/release/versionhelper/version_helper.py",
+        "#!/usr/bin/env python\n",
+    )?;
+
+    test.submit_turn(
+        "Update changelogs/config.yaml for this stable branch fix and keep docs-build plus changelog generation green.",
+    )
+    .await?;
+
+    let first_developer = request_log.requests()[0]
+        .message_input_texts("developer")
+        .join("\n");
+    let first_user = request_log.requests()[0]
+        .message_input_texts("user")
+        .join("\n");
+    assert!(
+        first_developer.contains("Primary archetype route `docs_changelog` with confidence `high`")
+    );
+    assert!(first_developer.contains("ansible-test sanity --test docs-build"));
+    assert!(first_developer.contains("packaging/release/changelogs/changelog.py generate"));
+    assert!(first_developer.contains("Branch policy: `stable-2.17` resolved to `stable`"));
+    assert!(first_user.contains("# Docs And Changelog Workflow"));
 
     Ok(())
 }

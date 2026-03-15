@@ -10,12 +10,13 @@ use codex_protocol::models::DeveloperInstructions;
 use codex_protocol::models::ResponseItem;
 use codex_protocol::openai_models::ModelInfo;
 use codex_protocol::protocol::TurnContextItem;
+use codex_protocol::protocol::WorkspaceProfilePacket;
 
-fn build_environment_update_item(
+fn build_environment_update_text(
     previous: Option<&TurnContextItem>,
     next: &TurnContext,
     shell: &Shell,
-) -> Option<ResponseItem> {
+) -> Option<String> {
     let prev = previous?;
     let prev_context = EnvironmentContext::from_turn_context_item(prev, shell);
     let next_context = EnvironmentContext::from_turn_context(next, shell);
@@ -23,9 +24,7 @@ fn build_environment_update_item(
         return None;
     }
 
-    Some(ResponseItem::from(
-        EnvironmentContext::diff_from_turn_context_item(prev, next, shell),
-    ))
+    Some(EnvironmentContext::diff_from_turn_context_item(prev, next, shell).serialize_to_xml())
 }
 
 fn build_permissions_update_item(
@@ -127,6 +126,34 @@ fn build_personality_update_item(
     }
 }
 
+fn build_workspace_profile_update(
+    previous: Option<&TurnContextItem>,
+    next: &TurnContext,
+) -> (Option<String>, Option<String>) {
+    let next_packet = next.workspace_profile();
+    let previous_packet = previous.and_then(|context| context.workspace_profile.as_ref());
+    if previous_packet == next_packet.as_ref() {
+        return (None, None);
+    }
+
+    match next_packet {
+        Some(packet) => (
+            Some(packet.developer_context),
+            packet.contextual_user_context,
+        ),
+        None => previous_packet.map_or((None, None), |packet| {
+            (Some(render_workspace_profile_cleared_message(packet)), None)
+        }),
+    }
+}
+
+fn render_workspace_profile_cleared_message(packet: &WorkspaceProfilePacket) -> String {
+    format!(
+        "Workspace profile `{}` is not active for this turn. Ignore prior workspace-profile routing and trust the live repo and current tool output instead.",
+        packet.profile_id
+    )
+}
+
 pub(crate) fn personality_message_for(
     model_info: &ModelInfo,
     personality: Personality,
@@ -192,7 +219,9 @@ pub(crate) fn build_settings_update_items(
     exec_policy: &Policy,
     personality_feature_enabled: bool,
 ) -> Vec<ResponseItem> {
-    let contextual_user_message = build_environment_update_item(previous, next, shell);
+    let environment_update = build_environment_update_text(previous, next, shell);
+    let (workspace_profile_developer, workspace_profile_user) =
+        build_workspace_profile_update(previous, next);
     let developer_update_sections = [
         // Keep model-switch instructions first so model-specific guidance is read before
         // any other context diffs on this turn.
@@ -201,17 +230,23 @@ pub(crate) fn build_settings_update_items(
         build_collaboration_mode_update_item(previous, next),
         build_realtime_update_item(previous, previous_turn_settings, next),
         build_personality_update_item(previous, next, personality_feature_enabled),
+        workspace_profile_developer.map(DeveloperInstructions::new),
     ]
     .into_iter()
     .flatten()
     .map(DeveloperInstructions::into_text)
     .collect();
 
+    let contextual_user_sections = [environment_update, workspace_profile_user]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>();
+
     let mut items = Vec::with_capacity(2);
     if let Some(developer_message) = build_developer_update_item(developer_update_sections) {
         items.push(developer_message);
     }
-    if let Some(contextual_user_message) = contextual_user_message {
+    if let Some(contextual_user_message) = build_contextual_user_message(contextual_user_sections) {
         items.push(contextual_user_message);
     }
     items

@@ -39,6 +39,14 @@ const FIXTURE_JSON: &str = r#"{
 }
 "#;
 
+fn python_shell_command(script: &str) -> Option<String> {
+    let python = which::which("python3")
+        .or_else(|_| which::which("python"))
+        .ok()?;
+    let python = python.to_string_lossy().into_owned();
+    shlex::try_join([python.as_str(), "-c", script]).ok()
+}
+
 fn shell_responses(
     call_id: &str,
     command: Vec<&str>,
@@ -789,9 +797,17 @@ async fn shell_command_output_is_not_truncated_under_10k_bytes() -> Result<()> {
     let mut builder = test_codex().with_model("gpt-5.1");
     let test = builder.build(&server).await?;
 
+    // Avoid Perl here; some environments advertise C.UTF-8 without actually
+    // supporting it, which makes these truncation assertions fail for reasons
+    // unrelated to shell output formatting.
+    let Some(command) = python_shell_command("import sys; sys.stdout.write('1' * 10000)") else {
+        eprintln!("python3 not found in PATH, skipping test.");
+        return Ok(());
+    };
+
     let call_id = "shell-command";
     let args = json!({
-        "command": "perl -e 'print \"1\" x 10000'",
+        "command": command,
         "login": false,
         "timeout_ms": 1000,
     });
@@ -840,9 +856,14 @@ async fn shell_command_output_is_not_truncated_over_10k_bytes() -> Result<()> {
     let mut builder = test_codex().with_model("gpt-5.1");
     let test = builder.build(&server).await?;
 
+    let Some(command) = python_shell_command("import sys; sys.stdout.write('1' * 10001)") else {
+        eprintln!("python3 not found in PATH, skipping test.");
+        return Ok(());
+    };
+
     let call_id = "shell-command";
     let args = json!({
-        "command": "perl -e 'print \"1\" x 10001'",
+        "command": command,
         "login": false,
         "timeout_ms": 1000,
     });

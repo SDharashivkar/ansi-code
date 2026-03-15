@@ -67,6 +67,22 @@ archetype. That means it will focus on module code, `module_utils`, and
 `module_common.py`, and it will expect `validate-modules` instead of unrelated
 checks.
 
+If you change `lib/ansible/vars/*` or `lib/ansible/template/*`, Codex should
+bias toward vars and templating. That means it will start with
+`VariableManager`, `Templar`, and merge or unsafe-wrapper code, and it will
+expect precedence-focused unit or integration coverage instead of unrelated
+plugin tests.
+
+If you change connection plugins or `bin/ansible-connection`, Codex should bias
+toward connection and transport. That means it will inspect the persistent
+connection path, play context, and transport plugin together, then expect
+connection-focused validation instead of generic executor checks.
+
+If you change changelog or docsite files, Codex should bias toward docs and
+changelog work. That means it will prefer docs-build, rstcheck, and changelog
+generation guidance, and it will respect `devel` versus `stable-*` release-note
+expectations.
+
 ## Why This Exists
 
 Without the pack, Codex has to rediscover Ansible structure from scratch every

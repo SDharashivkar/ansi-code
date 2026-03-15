@@ -71,6 +71,53 @@ archetypes:
       - inventory_parse_failure
     skills:
       - inventory
+  vars_templating:
+    classifier:
+      file_globs:
+        - lib/ansible/vars/*
+        - lib/ansible/template/*
+        - lib/ansible/utils/vars.py
+        - lib/ansible/utils/unsafe_proxy.py
+        - lib/ansible/plugins/vars/*
+      symbols:
+        - VariableManager
+        - HostVars
+        - Templar
+        - wrap_var
+        - combine_vars
+      keywords:
+        - vars
+        - templating
+        - templar
+        - precedence
+        - hostvars
+        - include_vars
+        - set_fact
+        - unsafe
+        - var_blending
+    hotspots:
+      - lib/ansible/vars/manager.py
+      - lib/ansible/template/__init__.py
+      - lib/ansible/utils/vars.py
+      - lib/ansible/utils/unsafe_proxy.py
+      - lib/ansible/plugins/vars/
+    read_first:
+      - variable_manager
+      - templar
+    invariants:
+      - Preserve variable precedence ordering across inventory, vars plugins, facts, include_vars, set_fact, extra vars, and magic vars.
+      - Keep combine_vars, wrap_var, and Templar unsafe handling aligned so unsafe values are not accidentally re-rendered.
+      - If strategy or execution paths write vars or facts, verify vars manager reads remain consistent before claiming the change is safe.
+    validators:
+      - vars_units
+      - vars_integration
+    collateral:
+      - vars_tests
+      - vars_docs
+    runbooks:
+      - vars_precedence_regression
+    skills:
+      - vars_templating
   config:
     classifier:
       file_globs:
@@ -133,6 +180,53 @@ archetypes:
       - validate_modules_failure
     skills:
       - module_module_utils
+  connection_transport:
+    classifier:
+      file_globs:
+        - bin/ansible-connection
+        - lib/ansible/plugins/connection/*
+        - lib/ansible/plugins/shell/*
+        - lib/ansible/playbook/play_context.py
+        - lib/ansible/plugins/loader.py
+      symbols:
+        - ConnectionBase
+        - PlayContext
+        - ConnectionProcess
+      keywords:
+        - connection
+        - transport
+        - ansible-connection
+        - ssh
+        - paramiko
+        - winrm
+        - network_cli
+        - persistent
+        - play_context
+        - unreachable
+    hotspots:
+      - bin/ansible-connection
+      - lib/ansible/plugins/connection/
+      - lib/ansible/playbook/play_context.py
+      - lib/ansible/plugins/shell/
+    read_first:
+      - ansible_connection_daemon
+      - persistent_connection
+      - play_context
+    invariants:
+      - Preserve connection plugin selection, auth and handshake flow, and unreachable versus command-failure classification.
+      - Keep persistent socket lifecycle and ansible-connection daemon behavior aligned with play context and connection plugin options.
+      - If privilege escalation or shell wrapping changes, verify PlayContext command assembly still matches connection plugin expectations.
+    validators:
+      - connection_units
+      - connection_integration
+      - connection_daemon_smoke
+    collateral:
+      - connection_tests
+      - connection_docs
+    runbooks:
+      - connection_transport_failure
+    skills:
+      - connection_transport
   cli:
     classifier:
       file_globs:
@@ -159,3 +253,56 @@ archetypes:
       - cli_doc_regression
     skills:
       - cli
+  docs_changelog:
+    classifier:
+      file_globs:
+        - docs/bin/*
+        - docs/docsite/*
+        - docs/docsite/rst/*
+        - changelogs/*
+        - changelogs/fragments/*
+        - packaging/release/*
+        - packaging/release/changelogs/*
+        - packaging/release/versionhelper/*
+        - Makefile
+        - MANIFEST.in
+        - setup.py
+      symbols:
+        - version_helper
+        - changelog
+      keywords:
+        - docs
+        - rstcheck
+        - docs-build
+        - changelog
+        - fragment
+        - porting guide
+        - release note
+        - manpage
+        - release
+    hotspots:
+      - docs/bin/
+      - docs/docsite/
+      - changelogs/config.yaml
+      - changelogs/fragments/
+      - packaging/release/changelogs/changelog.py
+      - packaging/release/versionhelper/version_helper.py
+    read_first:
+      - changelog_config
+      - changelog_generator
+      - version_helper
+    invariants:
+      - Keep generated docs and manpages derived from the live source-of-truth files instead of editing generated output blindly.
+      - Preserve changelog fragment schema, porting guide expectations, and devel versus stable branch compatibility rules.
+      - When user-visible behavior changes, keep changelog and porting surfaces aligned with the touched code path.
+    validators:
+      - docs_pipeline_checks
+      - docs_sanity
+      - changelog_checks
+    collateral:
+      - docs_pipeline
+      - changelog_policy
+    runbooks:
+      - docs_changelog_regression
+    skills:
+      - docs_changelog

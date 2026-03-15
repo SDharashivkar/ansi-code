@@ -33,6 +33,26 @@ validators:
     required_capabilities:
       - ansible_test
     waiver_hint: Record the missing inventory unit coverage explicitly.
+  vars_units:
+    description: Variable precedence, templating, and unsafe wrapper unit coverage.
+    command_patterns:
+      - ansible-test units test/units/vars/test_variable_manager.py
+      - ansible-test units test/units/utils/test_vars.py
+      - ansible-test units test/units/template/test_templar.py
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Explain which VariableManager, templar, or merge-path unit coverage was unavailable.
+  vars_integration:
+    description: Integration coverage stressing include_vars, set_fact, hash, and var blending behavior.
+    command_patterns:
+      - ansible-test integration hash
+      - ansible-test integration set_fact
+      - ansible-test integration include_vars
+      - ansible-test integration var_blending
+    required_capabilities:
+      - ansible_test
+      - docker_integration
+    waiver_hint: Record which vars-focused integration target was unavailable and what precedence risk remains.
   config_manager_tests:
     description: Config manager unit coverage.
     command_patterns:
@@ -71,6 +91,33 @@ validators:
       - ansible_test
       - docker_integration
     waiver_hint: Explain the missing integration target and residual risk.
+  connection_units:
+    description: Connection plugin, shell wrapper, and play context unit coverage.
+    command_patterns:
+      - ansible-test units --target lib/ansible/plugins/connection
+      - ansible-test units --target lib/ansible/plugins/shell
+      - ansible-test units --target lib/ansible/playbook/play_context.py
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Explain which connection or play-context unit targets could not run.
+  connection_integration:
+    description: Transport integration coverage for auth, persistence, and runtime-visible connection behavior.
+    command_patterns:
+      - ansible-test integration connection_
+      - ansible-test integration network_cli
+      - ansible-test integration winrm
+    required_capabilities:
+      - ansible_test
+      - docker_integration
+    waiver_hint: Record which transport integration targets were unavailable and the remaining handshake risk.
+  connection_daemon_smoke:
+    description: Persistent connection daemon smoke check.
+    command_patterns:
+      - ansible-connection --help
+      - bin/ansible-connection --help
+    required_capabilities:
+      - ansible_connection
+    waiver_hint: State why the ansible-connection daemon entrypoint could not be exercised.
   cli_units:
     description: CLI unit coverage for parsing and command dispatch.
     command_patterns:
@@ -86,3 +133,33 @@ validators:
     required_capabilities:
       - docs_generation
     waiver_hint: Record the unavailable manpage/doc generation environment explicitly.
+  docs_pipeline_checks:
+    description: Docs and manpage generation for docsite or CLI documentation changes.
+    command_patterns:
+      - make docs
+      - make webdocs
+    required_capabilities:
+      - docs_generation
+    waiver_hint: Explain why docs or manpage generation could not run in this environment.
+  docs_sanity:
+    description: Docs sanity coverage for rendered documentation changes.
+    command_patterns:
+      - ansible-test sanity --test docs-build
+      - ansible-test sanity --test rstcheck
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Record why docs-build or rstcheck coverage could not run.
+  changelog_checks:
+    description: Changelog fragment linting and release-note generation checks.
+    command_patterns:
+      - ansible-test sanity changelogs/
+      - packaging/release/changelogs/changelog.py release
+      - packaging/release/changelogs/changelog.py generate
+      - python packaging/release/versionhelper/version_helper.py --all
+    required_capabilities:
+      - ansible_test
+      - release_tooling
+    capability_sets:
+      - [ansible_test]
+      - [release_tooling]
+    waiver_hint: Explain why changelog linting or release-note generation could not run.

@@ -86,28 +86,26 @@ pub(crate) async fn observe_tool_result(
 
     let output_lower = output_text.to_ascii_lowercase();
     let pack = bundled_ansible_pack();
-    for archetype in &state.selected {
-        for runbook_id in &archetype.runbook_ids {
-            if state.emitted_runbooks.contains(runbook_id) {
-                continue;
-            }
-            let Some(runbook) = pack.runbooks.get(runbook_id) else {
-                continue;
-            };
-            if !runbook_matches(runbook, &command_lower, &output_lower) {
-                continue;
-            }
-
-            state.emitted_runbooks.insert(runbook_id.clone());
-            state
-                .recovery_messages
-                .push(render_runbook_prompt(runbook_id, runbook, &command));
-            session_telemetry.counter(
-                "codex.domain_pack.runbook_matched",
-                1,
-                &[("runbook", runbook_id.as_str())],
-            );
+    for runbook_id in &state.route.runbook_ids {
+        if state.emitted_runbooks.contains(runbook_id) {
+            continue;
         }
+        let Some(runbook) = pack.runbooks.get(runbook_id) else {
+            continue;
+        };
+        if !runbook_matches(runbook, &command_lower, &output_lower) {
+            continue;
+        }
+
+        state.emitted_runbooks.insert(runbook_id.clone());
+        state
+            .recovery_messages
+            .push(render_runbook_prompt(runbook_id, runbook, &command));
+        session_telemetry.counter(
+            "codex.domain_pack.runbook_matched",
+            1,
+            &[("runbook", runbook_id.as_str())],
+        );
     }
 }
 
@@ -130,7 +128,7 @@ pub(crate) fn runbook_matches(
 }
 
 fn completion_prompt_text(state: &mut DomainTurnState) -> Option<String> {
-    if state.validation_prompt_emitted || !state.high_confidence() {
+    if state.validation_prompt_emitted || !state.confident_route() {
         return None;
     }
     let missing_runnable = state

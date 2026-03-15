@@ -69,6 +69,14 @@ async fn build_codex_with_test_tool(server: &wiremock::MockServer) -> anyhow::Re
     builder.build(server).await
 }
 
+fn python_shell_command(script: &str) -> Option<String> {
+    let python = which::which("python3")
+        .or_else(|_| which::which("python"))
+        .ok()?;
+    let python = python.to_string_lossy().into_owned();
+    shlex::try_join([python.as_str(), "-c", script]).ok()
+}
+
 fn assert_parallel_duration(actual: Duration) {
     // Allow headroom for slow CI scheduling; barrier synchronization already enforces overlap.
     assert!(
@@ -297,10 +305,13 @@ async fn shell_tools_start_before_response_completed_when_stream_delayed() -> an
     let first_response_id = "resp-1";
     let second_response_id = "resp-2";
 
-    let command = format!(
-        "perl -MTime::HiRes -e 'print int(Time::HiRes::time()*1000), \"\\n\"' >> \"{}\"",
-        output_path.display()
-    );
+    let Some(command) = python_shell_command(&format!(
+        "import time; from pathlib import Path; handle = Path({path:?}).open('a'); print(int(time.time()*1000), file=handle); handle.close()",
+        path = output_path.to_string_lossy(),
+    )) else {
+        eprintln!("python3 not found in PATH, skipping test.");
+        return Ok(());
+    };
     // Use a non-login shell to avoid slow, user-specific shell init (e.g. zsh profiles)
     // from making this timing-based test flaky.
     let args = json!({

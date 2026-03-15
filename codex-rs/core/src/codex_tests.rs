@@ -159,6 +159,23 @@ fn developer_input_texts(items: &[ResponseItem]) -> Vec<&str> {
         .collect()
 }
 
+fn user_input_texts(items: &[ResponseItem]) -> Vec<&str> {
+    items
+        .iter()
+        .filter_map(|item| match item {
+            ResponseItem::Message { role, content, .. } if role == "user" => {
+                Some(content.as_slice())
+            }
+            _ => None,
+        })
+        .flat_map(|content| content.iter())
+        .filter_map(|item| match item {
+            ContentItem::InputText { text } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect()
+}
+
 fn test_tool_runtime(session: Arc<Session>, turn_context: Arc<TurnContext>) -> ToolCallRuntime {
     let router = Arc::new(ToolRouter::from_config(
         &turn_context.tools_config,
@@ -1022,6 +1039,7 @@ async fn record_initial_history_forked_hydrates_previous_turn_settings() {
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let turn_id = previous_context_item
         .turn_id
@@ -3366,6 +3384,32 @@ async fn build_initial_context_uses_previous_realtime_state() {
 }
 
 #[tokio::test]
+async fn build_initial_context_includes_workspace_profile_packet() {
+    let (session, turn_context) = make_session_and_context().await;
+    turn_context.set_workspace_profile(Some(codex_protocol::protocol::WorkspaceProfilePacket {
+        profile_id: "ansible".to_string(),
+        developer_context: "Selected archetype `inventory`.".to_string(),
+        contextual_user_context: Some("# Inventory Workflow".to_string()),
+    }));
+
+    let initial_context = session.build_initial_context(&turn_context).await;
+    let developer_texts = developer_input_texts(&initial_context);
+    let user_texts = user_input_texts(&initial_context);
+    assert!(
+        developer_texts
+            .iter()
+            .any(|text| text.contains("Selected archetype `inventory`.")),
+        "expected workspace-profile developer context, got {developer_texts:?}"
+    );
+    assert!(
+        user_texts
+            .iter()
+            .any(|text| text.contains("# Inventory Workflow")),
+        "expected workspace-profile user workflow context, got {user_texts:?}"
+    );
+}
+
+#[tokio::test]
 async fn build_initial_context_omits_default_image_save_location_with_image_history() {
     let (session, turn_context) = make_session_and_context().await;
     session
@@ -3493,6 +3537,67 @@ async fn build_initial_context_uses_previous_turn_settings_for_realtime_end() {
             .iter()
             .any(|text| text.contains("Reason: inactive")),
         "expected initial context to describe an ended realtime session, got {developer_texts:?}"
+    );
+}
+
+#[tokio::test]
+async fn build_settings_update_items_emits_workspace_profile_when_added() {
+    let (session, previous_context) = make_session_and_context().await;
+    let current_context = session.new_default_turn().await;
+    current_context.set_workspace_profile(Some(codex_protocol::protocol::WorkspaceProfilePacket {
+        profile_id: "ansible".to_string(),
+        developer_context: "Selected archetype `vars_templating`.".to_string(),
+        contextual_user_context: Some("# Vars And Templating Workflow".to_string()),
+    }));
+
+    let update_items = session
+        .build_settings_update_items(
+            Some(&previous_context.to_turn_context_item()),
+            current_context.as_ref(),
+        )
+        .await;
+
+    let developer_texts = developer_input_texts(&update_items);
+    let user_texts = user_input_texts(&update_items);
+    assert!(
+        developer_texts
+            .iter()
+            .any(|text| text.contains("Selected archetype `vars_templating`.")),
+        "expected workspace-profile developer diff, got {developer_texts:?}"
+    );
+    assert!(
+        user_texts
+            .iter()
+            .any(|text| text.contains("# Vars And Templating Workflow")),
+        "expected workspace-profile user diff, got {user_texts:?}"
+    );
+}
+
+#[tokio::test]
+async fn build_settings_update_items_clears_workspace_profile_when_removed() {
+    let (session, previous_context) = make_session_and_context().await;
+    previous_context.set_workspace_profile(Some(
+        codex_protocol::protocol::WorkspaceProfilePacket {
+            profile_id: "ansible".to_string(),
+            developer_context: "Selected archetype `docs_changelog`.".to_string(),
+            contextual_user_context: Some("# Docs And Changelog Workflow".to_string()),
+        },
+    ));
+    let current_context = session.new_default_turn().await;
+
+    let update_items = session
+        .build_settings_update_items(
+            Some(&previous_context.to_turn_context_item()),
+            current_context.as_ref(),
+        )
+        .await;
+
+    let developer_texts = developer_input_texts(&update_items);
+    assert!(
+        developer_texts
+            .iter()
+            .any(|text| text.contains("not active for this turn")),
+        "expected workspace-profile clear message, got {developer_texts:?}"
     );
 }
 

@@ -73,6 +73,8 @@ pub(crate) struct ValidatorSpec {
     pub(crate) command_patterns: Vec<String>,
     #[serde(default)]
     pub(crate) required_capabilities: Vec<String>,
+    #[serde(default)]
+    pub(crate) capability_sets: Vec<Vec<String>>,
     pub(crate) waiver_hint: Option<String>,
 }
 
@@ -136,7 +138,6 @@ pub(crate) struct CapabilitySpec {
 
 #[derive(Debug, Clone)]
 pub(crate) struct BundledSkill {
-    pub(crate) path: String,
     pub(crate) contents: String,
 }
 

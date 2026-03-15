@@ -80,10 +80,31 @@ fn load_bundled_ansible_pack() -> Result<DomainPack> {
             ),
         ),
         (
+            "vars_templating".to_string(),
+            bundled_skill(
+                "vars_templating",
+                include_str!("../../domain_packs/ansible/skills/vars_templating.md"),
+            ),
+        ),
+        (
+            "connection_transport".to_string(),
+            bundled_skill(
+                "connection_transport",
+                include_str!("../../domain_packs/ansible/skills/connection_transport.md"),
+            ),
+        ),
+        (
             "cli".to_string(),
             bundled_skill(
                 "cli",
                 include_str!("../../domain_packs/ansible/skills/cli.md"),
+            ),
+        ),
+        (
+            "docs_changelog".to_string(),
+            bundled_skill(
+                "docs_changelog",
+                include_str!("../../domain_packs/ansible/skills/docs_changelog.md"),
             ),
         ),
     ]);
@@ -101,12 +122,8 @@ fn load_bundled_ansible_pack() -> Result<DomainPack> {
     })
 }
 
-fn bundled_skill(id: &str, contents: &str) -> BundledSkill {
-    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("domain_packs/ansible/skills")
-        .join(format!("{id}.md"));
+fn bundled_skill(_id: &str, contents: &str) -> BundledSkill {
     BundledSkill {
-        path: base.to_string_lossy().into_owned(),
         contents: contents.to_string(),
     }
 }

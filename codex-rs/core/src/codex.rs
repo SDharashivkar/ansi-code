@@ -4,6 +4,7 @@ use std::fmt::Debug;
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::RwLock as StdRwLock;
 use std::sync::atomic::AtomicU64;
 
 use crate::AuthManager;
@@ -25,6 +26,7 @@ use crate::compact::should_use_remote_compact_task;
 use crate::compact_remote::run_inline_remote_auto_compact_task;
 use crate::config::ManagedFeatures;
 use crate::connectors;
+use crate::domain_pack::DomainTurnState;
 use crate::exec_policy::ExecPolicyManager;
 use crate::features::FEATURES;
 use crate::features::Feature;
@@ -107,6 +109,7 @@ use codex_protocol::protocol::TurnContextItem;
 use codex_protocol::protocol::TurnContextNetworkItem;
 use codex_protocol::protocol::TurnStartedEvent;
 use codex_protocol::protocol::W3cTraceContext;
+use codex_protocol::protocol::WorkspaceProfilePacket;
 use codex_protocol::request_permissions::PermissionGrantScope;
 use codex_protocol::request_permissions::RequestPermissionProfile;
 use codex_protocol::request_permissions::RequestPermissionsArgs;
@@ -811,6 +814,8 @@ pub(crate) struct TurnContext {
     pub(crate) turn_metadata_state: Arc<TurnMetadataState>,
     pub(crate) turn_skills: TurnSkillsContext,
     pub(crate) turn_timing_state: Arc<TurnTimingState>,
+    pub(crate) workspace_profile: Arc<StdRwLock<Option<WorkspaceProfilePacket>>>,
+    pub(crate) domain_turn_state: Arc<Mutex<Option<DomainTurnState>>>,
 }
 impl TurnContext {
     pub(crate) fn model_context_window(&self) -> Option<i64> {
@@ -915,6 +920,8 @@ impl TurnContext {
             turn_metadata_state: self.turn_metadata_state.clone(),
             turn_skills: self.turn_skills.clone(),
             turn_timing_state: Arc::clone(&self.turn_timing_state),
+            workspace_profile: Arc::clone(&self.workspace_profile),
+            domain_turn_state: Arc::clone(&self.domain_turn_state),
         }
     }
 
@@ -950,7 +957,22 @@ impl TurnContext {
             developer_instructions: self.developer_instructions.clone(),
             final_output_json_schema: self.final_output_json_schema.clone(),
             truncation_policy: Some(self.truncation_policy.into()),
+            workspace_profile: self.workspace_profile(),
         }
+    }
+
+    pub(crate) fn set_workspace_profile(&self, packet: Option<WorkspaceProfilePacket>) {
+        *self
+            .workspace_profile
+            .write()
+            .expect("workspace profile lock") = packet;
+    }
+
+    pub(crate) fn workspace_profile(&self) -> Option<WorkspaceProfilePacket> {
+        self.workspace_profile
+            .read()
+            .expect("workspace profile lock")
+            .clone()
     }
 
     fn turn_context_network_item(&self) -> Option<TurnContextNetworkItem> {
@@ -1357,6 +1379,8 @@ impl Session {
             turn_metadata_state,
             turn_skills: TurnSkillsContext::new(skills_outcome),
             turn_timing_state: Arc::new(TurnTimingState::default()),
+            workspace_profile: Arc::new(StdRwLock::new(None)),
+            domain_turn_state: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -3513,6 +3537,12 @@ impl Session {
         {
             developer_sections.push(commit_message_instruction);
         }
+        if let Some(workspace_profile) = turn_context.workspace_profile() {
+            developer_sections.push(workspace_profile.developer_context);
+            if let Some(contextual_user_context) = workspace_profile.contextual_user_context {
+                contextual_user_sections.push(contextual_user_context);
+            }
+        }
         if let Some(user_instructions) = turn_context.user_instructions.as_deref() {
             contextual_user_sections.push(
                 UserInstructions {
@@ -5357,6 +5387,8 @@ async fn spawn_review_thread(
         turn_metadata_state,
         turn_skills: TurnSkillsContext::new(parent_turn_context.turn_skills.outcome.clone()),
         turn_timing_state: Arc::new(TurnTimingState::default()),
+        workspace_profile: Arc::new(StdRwLock::new(None)),
+        domain_turn_state: Arc::new(Mutex::new(None)),
     };
 
     // Seed the child task with the review prompt as the initial user message.
@@ -5482,6 +5514,36 @@ pub(crate) async fn run_turn(
     }
 
     let skills_outcome = Some(turn_context.turn_skills.outcome.as_ref());
+    let domain_bootstrap =
+        crate::domain_pack::prepare_turn(turn_context.cwd.as_path(), &input).await;
+    turn_context.set_workspace_profile(
+        domain_bootstrap
+            .as_ref()
+            .map(|bootstrap| bootstrap.workspace_profile.clone()),
+    );
+    {
+        let mut domain_state = turn_context.domain_turn_state.lock().await;
+        *domain_state = domain_bootstrap
+            .as_ref()
+            .map(|bootstrap| bootstrap.state.clone());
+    }
+    if let Some(bootstrap) = domain_bootstrap.as_ref() {
+        for archetype_id in bootstrap.state.selected_archetype_ids() {
+            turn_context.session_telemetry.counter(
+                "codex.domain_pack.selected",
+                1,
+                &[
+                    ("pack", "ansible"),
+                    ("archetype", archetype_id.as_str()),
+                    ("confidence", bootstrap.state.route.confidence.as_str()),
+                    (
+                        "branch_profile",
+                        bootstrap.state.branch_profile_name.as_str(),
+                    ),
+                ],
+            );
+        }
+    }
 
     sess.record_context_updates_and_set_reference_context_item(turn_context.as_ref())
         .await;
@@ -5715,6 +5777,13 @@ pub(crate) async fn run_turn(
             }
         }
 
+        let domain_messages =
+            crate::domain_pack::drain_recovery_messages(&turn_context.domain_turn_state).await;
+        if !domain_messages.is_empty() {
+            sess.record_conversation_items(&turn_context, &domain_messages)
+                .await;
+        }
+
         // Note that pending_input would be something like a message the user
         // submitted through the UI while the model was running. Though the UI
         // may support this, the model might not.
@@ -5813,6 +5882,22 @@ pub(crate) async fn run_turn(
 
                 if !needs_follow_up {
                     last_agent_message = sampling_request_last_agent_message;
+                    if let Some(domain_prompt) =
+                        crate::domain_pack::take_completion_prompt(&turn_context.domain_turn_state)
+                            .await
+                    {
+                        turn_context.session_telemetry.counter(
+                            "codex.domain_pack.completion_prompt",
+                            1,
+                            &[("pack", "ansible")],
+                        );
+                        sess.record_conversation_items(
+                            &turn_context,
+                            std::slice::from_ref(&domain_prompt),
+                        )
+                        .await;
+                        continue;
+                    }
                     let stop_hook_permission_mode = match turn_context.approval_policy.value() {
                         AskForApproval::Never => "bypassPermissions",
                         AskForApproval::UnlessTrusted

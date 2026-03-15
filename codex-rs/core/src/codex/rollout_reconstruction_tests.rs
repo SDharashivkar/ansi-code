@@ -57,6 +57,7 @@ async fn record_initial_history_resumed_bare_turn_context_does_not_hydrate_previ
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let rollout_items = vec![RolloutItem::TurnContext(previous_context_item)];
 
@@ -96,6 +97,7 @@ async fn record_initial_history_resumed_hydrates_previous_turn_settings_from_lif
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let turn_id = previous_context_item
         .turn_id
@@ -758,6 +760,7 @@ async fn record_initial_history_resumed_turn_context_after_compaction_reestablis
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let previous_turn_id = previous_context_item
         .turn_id
@@ -830,6 +833,7 @@ async fn record_initial_history_resumed_turn_context_after_compaction_reestablis
             developer_instructions: None,
             final_output_json_schema: None,
             truncation_policy: Some(turn_context.truncation_policy.into()),
+            workspace_profile: None,
         }))
         .expect("serialize expected reference context item")
     );
@@ -859,6 +863,7 @@ async fn record_initial_history_resumed_aborted_turn_without_id_clears_active_tu
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let previous_turn_id = previous_context_item
         .turn_id
@@ -965,6 +970,7 @@ async fn record_initial_history_resumed_unmatched_abort_preserves_active_turn_fo
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
 
     let rollout_items = vec![
@@ -1067,6 +1073,7 @@ async fn record_initial_history_resumed_trailing_incomplete_turn_compaction_clea
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let previous_turn_id = previous_context_item
         .turn_id
@@ -1211,6 +1218,7 @@ async fn record_initial_history_resumed_replaced_incomplete_compacted_turn_clear
         developer_instructions: None,
         final_output_json_schema: None,
         truncation_policy: Some(turn_context.truncation_policy.into()),
+        workspace_profile: None,
     };
     let previous_turn_id = previous_context_item
         .turn_id

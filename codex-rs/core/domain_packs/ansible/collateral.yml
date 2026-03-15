@@ -22,6 +22,25 @@ collateral:
     description: Inventory plugin docs and examples.
     paths:
       - docs/docsite/rst/plugins/inventory/
+  vars_tests:
+    description: Variable precedence, templating, and unsafe wrapper tests.
+    paths:
+      - test/units/vars/test_variable_manager.py
+      - test/units/utils/test_vars.py
+      - test/units/template/test_templar.py
+      - test/integration/targets/var_blending/
+      - test/integration/targets/include_vars/
+      - test/integration/targets/set_fact/
+    notes:
+      - Reproduce the narrow failing precedence or templating path before widening coverage.
+  vars_docs:
+    description: Variable precedence and templating references.
+    paths:
+      - docs/docsite/rst/user_guide/playbooks_variables.rst
+      - lib/ansible/vars/
+      - lib/ansible/template/
+    notes:
+      - Use VariableManager.get_vars and Templar together when precedence and rendering interact.
   config_tests:
     description: Config manager tests and config definitions.
     paths:
@@ -38,8 +57,42 @@ collateral:
       - test/units/module_utils/
       - test/units/modules/
       - test/integration/targets/
+  connection_tests:
+    description: Connection plugin, daemon, and transport integration coverage.
+    paths:
+      - test/units/plugins/connection/
+      - test/integration/targets/
+      - bin/ansible-connection
+    notes:
+      - Focus on targets stressing auth, handshake, and persistent sockets before broad retries.
+  connection_docs:
+    description: Connection plugin docs and play context sources.
+    paths:
+      - docs/docsite/rst/plugins/connection.rst
+      - lib/ansible/playbook/play_context.py
+      - lib/ansible/plugins/connection/
+      - lib/ansible/plugins/shell/
   cli_docs:
     description: CLI docs and generated manpage flow.
     paths:
       - docs/man/
       - lib/ansible/cli/
+  docs_pipeline:
+    description: Docs and manpage generation pipeline.
+    paths:
+      - docs/bin/generate_man.py
+      - docs/bin/dump_config.py
+      - docs/docsite/
+      - docs/docsite/Makefile
+    notes:
+      - Start from source-of-truth Python or YAML definitions instead of generated RST files.
+  changelog_policy:
+    description: Changelog fragment and release policy sources.
+    paths:
+      - changelogs/config.yaml
+      - changelogs/fragments/
+      - packaging/release/changelogs/changelog.py
+      - packaging/release/versionhelper/version_helper.py
+      - docs/docsite/rst/dev_guide/module_lifecycle.rst
+    notes:
+      - Stable branches need maintenance-shaped fragments and should avoid feature-expansion language.

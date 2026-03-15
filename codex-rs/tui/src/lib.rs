@@ -1438,6 +1438,7 @@ mod tests {
             developer_instructions: None,
             final_output_json_schema: None,
             truncation_policy: None,
+            workspace_profile: None,
         }
     }
 
