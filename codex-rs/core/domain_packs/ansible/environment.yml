@@ -1,0 +1,33 @@
+capabilities:
+  ansible_test:
+    description: ansible-test entrypoint for sanity, unit, and integration validation.
+    command_names:
+      - ansible-test
+    repo_relative_paths:
+      - bin/ansible-test
+    unavailable_hint: ansible-test is not available on PATH and the repo does not expose bin/ansible-test.
+  ansible_inventory:
+    description: ansible-inventory entrypoint for list/graph checks.
+    command_names:
+      - ansible-inventory
+    repo_relative_paths:
+      - bin/ansible-inventory
+    unavailable_hint: ansible-inventory is unavailable in this checkout.
+  ansible_config:
+    description: ansible-config entrypoint for config dump/view checks.
+    command_names:
+      - ansible-config
+    repo_relative_paths:
+      - bin/ansible-config
+    unavailable_hint: ansible-config is unavailable in this checkout.
+  docker_integration:
+    description: Docker-backed integration support for ansible-test integration targets.
+    command_names:
+      - docker
+    unavailable_hint: Docker is not available, so Docker-backed integration targets must be waived or replaced.
+  docs_generation:
+    description: Docs or manpage generation toolchain.
+    command_names:
+      - python3
+      - rst2man
+    unavailable_hint: The docs/manpage toolchain is incomplete in this environment.

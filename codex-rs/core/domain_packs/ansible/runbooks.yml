@@ -1,0 +1,63 @@
+runbooks:
+  include_handler_regression:
+    description: Strategy or executor changes regressed include/import or handler scheduling.
+    command_patterns:
+      - ansible-test integration handlers
+      - ansible-test integration include_import
+    output_substrings:
+      - failed
+      - include
+      - handler
+    next_steps:
+      - Inspect task queue manager scheduling and strategy plugin dispatch together.
+      - Reproduce with the specific handlers or include_import target before retrying.
+      - Verify serial batching and handler flush order against the live tests.
+  inventory_parse_failure:
+    description: Inventory parsing or graph construction failed.
+    command_patterns:
+      - ansible-inventory --list
+      - ansible-inventory --graph
+    output_substrings:
+      - failed to parse
+      - error
+      - inventory
+    next_steps:
+      - Inspect lib/ansible/inventory/manager.py and the touched inventory plugin before retrying.
+      - Compare the failing output against host/group graph expectations.
+      - Re-run both --list and --graph once the parser path is fixed.
+  config_dump_regression:
+    description: Config dump or view output diverged from config definitions.
+    command_patterns:
+      - ansible-config dump
+      - ansible-config view
+    output_substrings:
+      - error
+      - config
+    next_steps:
+      - Check config manager precedence logic and the touched config definitions together.
+      - Verify whether the failure comes from missing option metadata or rendering logic.
+  validate_modules_failure:
+    description: Module validation failed on docs, metadata, or argument spec shape.
+    command_patterns:
+      - ansible-test sanity --test validate-modules
+    output_substrings:
+      - validate-modules
+      - documentation
+      - argument_spec
+      - error
+    next_steps:
+      - Start with the reported module path, then inspect related module_utils and module_common.
+      - Fix documentation or argument spec shape before retrying broader tests.
+      - Re-run validate-modules before moving to unit or integration coverage.
+  cli_doc_regression:
+    description: CLI change regressed docs or manpage generation.
+    command_patterns:
+      - make manpages
+      - python hacking/build-ansible.py man
+    output_substrings:
+      - error
+      - manpage
+      - docs
+    next_steps:
+      - Compare the changed CLI arguments against help text and docs generation code.
+      - Regenerate docs after fixing parser or help-text mismatches.

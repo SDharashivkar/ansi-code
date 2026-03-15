@@ -1,0 +1,58 @@
+{
+  "anchors": {
+    "task_queue_manager": {
+      "path": "lib/ansible/executor/task_queue_manager.py",
+      "symbol": "TaskQueueManager",
+      "line": 1,
+      "content_hash": "f1e20e8f8fddb7f6f08d12a6d6bb2039afdb11b1931fb7e49da1f88a89fc9d4d"
+    },
+    "playbook_executor": {
+      "path": "lib/ansible/executor/playbook_executor.py",
+      "symbol": "PlaybookExecutor",
+      "line": 1,
+      "content_hash": "4681330f2f67af72dc50c8f77374ed6cbfa286d63d46d87d0d6c2df7b5fc10b8"
+    },
+    "strategy_base": {
+      "path": "lib/ansible/plugins/strategy/__init__.py",
+      "symbol": "StrategyBase",
+      "line": 1,
+      "content_hash": "b03cc42ce7cb8d88eb75731184f29f7a2ff64d0d5516eb1a16747a6f2914648a"
+    },
+    "inventory_manager": {
+      "path": "lib/ansible/inventory/manager.py",
+      "symbol": "InventoryManager",
+      "line": 1,
+      "content_hash": "8d3d0f0d70bb4359f155b33148c43bc2bb9389f74e639f8ef35e96d0b08d9833"
+    },
+    "inventory_plugin_base": {
+      "path": "lib/ansible/plugins/inventory/__init__.py",
+      "symbol": "BaseInventoryPlugin",
+      "line": 1,
+      "content_hash": "65482d31cfbcf06da910d082b09b82f77d8ce5dd1b8c7d07d3ff9f61900bb9ba"
+    },
+    "config_manager": {
+      "path": "lib/ansible/config/manager.py",
+      "symbol": "ConfigManager",
+      "line": 1,
+      "content_hash": "405e8d0d9e74fd93009f0bf0dd7afc4c906c77351f8307f29cc495e133b77cb7"
+    },
+    "module_common": {
+      "path": "lib/ansible/executor/module_common.py",
+      "symbol": "module_common",
+      "line": 1,
+      "content_hash": "ca24764360b8464d2f764144aef2d9f949f7a296af92db9dd0ec051afe354f7c"
+    },
+    "ansible_module": {
+      "path": "lib/ansible/module_utils/basic.py",
+      "symbol": "AnsibleModule",
+      "line": 1,
+      "content_hash": "d28168eeb7588c054af9dc3c8e4e41876972336e96a4cc9240ce4aa10d77ca1d"
+    },
+    "cli_base": {
+      "path": "lib/ansible/cli/__init__.py",
+      "symbol": "CLI",
+      "line": 1,
+      "content_hash": "68b7f3d00f737162cf7f88bf1b22f1ef3590c5e239965c406f639d6b7ab7e7fb"
+    }
+  }
+}

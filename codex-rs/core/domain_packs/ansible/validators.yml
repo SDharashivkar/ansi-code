@@ -1,0 +1,88 @@
+validators:
+  strategy_units:
+    description: Strategy and executor unit targets covering scheduling and dispatch.
+    command_patterns:
+      - ansible-test units --target lib/ansible/plugins/strategy
+      - ansible-test units --target lib/ansible/executor
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Explain why strategy/executor units could not run and what coverage replaced them.
+  strategy_integration:
+    description: Integration coverage stressing serial, handlers, and include/import flows.
+    command_patterns:
+      - ansible-test integration handlers
+      - ansible-test integration include_import
+      - ansible-test integration serial
+    required_capabilities:
+      - ansible_test
+      - docker_integration
+    waiver_hint: Record which integration targets were unavailable and what risk remains.
+  inventory_cli:
+    description: Inventory CLI smoke checks for list and graph output.
+    command_patterns:
+      - ansible-inventory --list
+      - ansible-inventory --graph
+    required_capabilities:
+      - ansible_inventory
+    waiver_hint: Explain why inventory CLI entrypoints were unavailable in this workspace.
+  inventory_units:
+    description: Inventory-focused unit coverage for parsing and graph behavior.
+    command_patterns:
+      - ansible-test units --target lib/ansible/plugins/inventory
+      - ansible-test units --target lib/ansible/inventory
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Record the missing inventory unit coverage explicitly.
+  config_manager_tests:
+    description: Config manager unit coverage.
+    command_patterns:
+      - ansible-test units --target lib/ansible/config
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Explain which config manager tests were unavailable.
+  config_dump_checks:
+    description: Config dump/view checks against the active config definitions.
+    command_patterns:
+      - ansible-config dump
+      - ansible-config view
+    required_capabilities:
+      - ansible_config
+    waiver_hint: State why config dump/view checks could not run.
+  validate_modules:
+    description: Module schema and documentation validation.
+    command_patterns:
+      - ansible-test sanity --test validate-modules
+    required_capabilities:
+      - ansible_test
+    waiver_hint: Record the skipped validate-modules coverage and any equivalent evidence.
+  module_units:
+    description: Targeted module and module_utils unit coverage.
+    command_patterns:
+      - ansible-test units --target lib/ansible/modules
+      - ansible-test units --target lib/ansible/module_utils
+    required_capabilities:
+      - ansible_test
+    waiver_hint: State which unit target was not runnable.
+  module_integration:
+    description: Module integration target for changed runtime behavior.
+    command_patterns:
+      - ansible-test integration
+    required_capabilities:
+      - ansible_test
+      - docker_integration
+    waiver_hint: Explain the missing integration target and residual risk.
+  cli_units:
+    description: CLI unit coverage for parsing and command dispatch.
+    command_patterns:
+      - ansible-test units --target lib/ansible/cli
+    required_capabilities:
+      - ansible_test
+    waiver_hint: State which CLI unit coverage is missing.
+  cli_docs:
+    description: CLI doc/manpage regeneration or verification.
+    command_patterns:
+      - make manpages
+      - python hacking/build-ansible.py man
+    required_capabilities:
+      - docs_generation
+    waiver_hint: Record the unavailable manpage/doc generation environment explicitly.

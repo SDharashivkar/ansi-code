@@ -1,0 +1,45 @@
+collateral:
+  strategy_tests:
+    description: Representative executor and strategy tests.
+    paths:
+      - test/units/executor/
+      - test/integration/targets/handlers/
+      - test/integration/targets/include_import/
+    notes:
+      - Use handler and include/import fixtures before changing queueing behavior.
+  playbook_executor_docs:
+    description: Executor and playbook flow docs or nearby source.
+    paths:
+      - lib/ansible/executor/playbook_executor.py
+      - lib/ansible/executor/task_queue_manager.py
+  inventory_tests:
+    description: Inventory parser and graph tests.
+    paths:
+      - test/units/plugins/inventory/
+      - test/units/inventory/
+      - test/integration/targets/inventory/
+  inventory_docs:
+    description: Inventory plugin docs and examples.
+    paths:
+      - docs/docsite/rst/plugins/inventory/
+  config_tests:
+    description: Config manager tests and config definitions.
+    paths:
+      - test/units/config/
+      - lib/ansible/config/
+  module_docs:
+    description: Module authoring docs and validate-modules guidance.
+    paths:
+      - docs/docsite/rst/dev_guide/developing_modules_documenting.rst
+      - lib/ansible/executor/module_common.py
+  module_tests:
+    description: Module and module_utils tests.
+    paths:
+      - test/units/module_utils/
+      - test/units/modules/
+      - test/integration/targets/
+  cli_docs:
+    description: CLI docs and generated manpage flow.
+    paths:
+      - docs/man/
+      - lib/ansible/cli/

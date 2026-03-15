@@ -1,0 +1,17 @@
+profiles:
+  stable:
+    match_branches:
+      - stable-*
+    guidance:
+      - Prefer maintenance-safe fixes and avoid feature expansion unless the live branch policy clearly permits it.
+      - Call out backport and compatibility risk explicitly in the final response.
+      - Keep changelog and backport expectations aligned with stable-branch practice.
+  devel:
+    match_branches:
+      - devel
+      - main
+      - master
+      - "*"
+    guidance:
+      - Devel permits feature-oriented work, but validation still needs to match the subsystem touched.
+      - Keep changelog and follow-up notes aligned with current devel workflow.

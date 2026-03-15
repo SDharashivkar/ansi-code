@@ -1,0 +1,161 @@
+archetypes:
+  executor_strategy:
+    classifier:
+      file_globs:
+        - lib/ansible/plugins/strategy/*
+        - lib/ansible/executor/task_queue_manager.py
+        - lib/ansible/executor/playbook_executor.py
+        - lib/ansible/plugins/action/*
+      symbols:
+        - TaskQueueManager
+        - PlaybookExecutor
+        - StrategyBase
+      keywords:
+        - strategy
+        - executor
+        - handlers
+        - include_import
+        - serial
+    hotspots:
+      - lib/ansible/plugins/strategy/
+      - lib/ansible/executor/task_queue_manager.py
+      - lib/ansible/executor/playbook_executor.py
+      - lib/ansible/plugins/action/
+    read_first:
+      - task_queue_manager
+      - playbook_executor
+      - strategy_base
+    invariants:
+      - Preserve handler flush and include/import scheduling semantics.
+      - Preserve serial batching and host iterator behavior.
+      - Check strategy changes against action plugin dispatch and executor state transitions.
+    validators:
+      - strategy_units
+      - strategy_integration
+    collateral:
+      - strategy_tests
+      - playbook_executor_docs
+    runbooks:
+      - include_handler_regression
+    skills:
+      - executor_strategy
+  inventory:
+    classifier:
+      file_globs:
+        - lib/ansible/plugins/inventory/*
+        - lib/ansible/inventory/*
+      symbols:
+        - InventoryManager
+        - BaseInventoryPlugin
+      keywords:
+        - inventory
+        - ansible-inventory
+        - --graph
+        - --list
+    hotspots:
+      - lib/ansible/inventory/manager.py
+      - lib/ansible/plugins/inventory/
+    read_first:
+      - inventory_manager
+      - inventory_plugin_base
+    invariants:
+      - Preserve source parsing, caching, and host/group graph construction behavior.
+      - Validate both list and graph output when inventory semantics change.
+    validators:
+      - inventory_cli
+      - inventory_units
+    collateral:
+      - inventory_tests
+      - inventory_docs
+    runbooks:
+      - inventory_parse_failure
+    skills:
+      - inventory
+  config:
+    classifier:
+      file_globs:
+        - lib/ansible/config/*
+        - lib/ansible/config/base.yml
+      symbols:
+        - ConfigManager
+      keywords:
+        - config
+        - ansible-config
+        - config dump
+    hotspots:
+      - lib/ansible/config/
+      - lib/ansible/config/manager.py
+    read_first:
+      - config_manager
+    invariants:
+      - Preserve precedence rules across defaults, env vars, config files, and CLI flags.
+      - Keep config dump/view output aligned with the live definitions.
+    validators:
+      - config_manager_tests
+      - config_dump_checks
+    collateral:
+      - config_tests
+    runbooks:
+      - config_dump_regression
+    skills:
+      - config
+  module_module_utils:
+    classifier:
+      file_globs:
+        - lib/ansible/modules/*
+        - lib/ansible/module_utils/*
+        - lib/ansible/executor/module_common.py
+      symbols:
+        - AnsibleModule
+        - module_common
+      keywords:
+        - module
+        - validate-modules
+        - module_utils
+    hotspots:
+      - lib/ansible/modules/
+      - lib/ansible/module_utils/
+      - lib/ansible/executor/module_common.py
+    read_first:
+      - module_common
+      - ansible_module
+    invariants:
+      - Preserve module argument spec, return structure, and documentation shape.
+      - Validate shared module_utils changes against transitive module behavior.
+    validators:
+      - validate_modules
+      - module_units
+      - module_integration
+    collateral:
+      - module_docs
+      - module_tests
+    runbooks:
+      - validate_modules_failure
+    skills:
+      - module_module_utils
+  cli:
+    classifier:
+      file_globs:
+        - lib/ansible/cli/*
+      symbols:
+        - CLI
+      keywords:
+        - cli
+        - command line
+        - manpage
+    hotspots:
+      - lib/ansible/cli/
+    read_first:
+      - cli_base
+    invariants:
+      - Preserve argument parsing, exit codes, and help/manpage behavior.
+      - Keep CLI docs aligned with user-facing command changes.
+    validators:
+      - cli_units
+      - cli_docs
+    collateral:
+      - cli_docs
+    runbooks:
+      - cli_doc_regression
+    skills:
+      - cli
